@@ -126,5 +126,5 @@ def me():
     if not user:
         return jsonify({"errors": ["User not found."]}), 404
 
-    # Return user directly — App.js does: r.json().then((user) => setUser(user))
+    # Return user directly - App.js does: r.json().then((user) => setUser(user))
     return jsonify(user.to_dict()), 200
