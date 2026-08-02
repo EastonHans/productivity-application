@@ -70,3 +70,51 @@ def get_entries():
         "per_page": pagination.per_page,
         "pages":    pagination.pages,
     }), 200
+
+
+@entry_bp.route("", methods=["POST"])
+@jwt_required()
+def create_entry():
+    """
+    Create a new journal entry.
+
+    Expected body:
+        { "title": "...", "content": "...", "mood": "calm" }
+
+    mood is optional. Returns 201 with the new entry.
+    """
+    user_id = _get_current_user_id()
+    data = request.get_json()
+
+    missing = [f for f in ("title", "content") if not data.get(f)]
+    if missing:
+        return jsonify({"error": f"Missing required fields: {', '.join(missing)}"}), 400
+
+    entry = JournalEntry(
+        title=data["title"].strip(),
+        content=data["content"].strip(),
+        mood=data.get("mood", "").strip() or None,
+        user_id=user_id,
+    )
+
+    db.session.add(entry)
+    db.session.commit()
+
+    return jsonify({"entry": entry.to_dict()}), 201
+
+
+@entry_bp.route("/<int:entry_id>", methods=["GET"])
+@jwt_required()
+def get_entry(entry_id):
+    """Get a single entry by ID. Returns 403 if it belongs to another user."""
+    user_id = _get_current_user_id()
+    entry = db.session.get(JournalEntry, entry_id)
+
+    if not entry:
+        return jsonify({"error": "Entry not found."}), 404
+
+    denied = _check_ownership(entry, user_id)
+    if denied:
+        return denied
+
+    return jsonify({"entry": entry.to_dict()}), 200
