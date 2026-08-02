@@ -36,3 +36,37 @@ def _check_ownership(entry: JournalEntry, user_id: int):
     if entry.user_id != user_id:
         return jsonify({"error": "You do not have permission to access this entry."}), 403
     return None
+
+
+@entry_bp.route("", methods=["GET"])
+@jwt_required()
+def get_entries():
+    """
+    Get the logged-in user's entries, newest first.
+
+    Query params:
+        page     - page number, default 1
+        per_page - results per page, default 10, max 50
+    """
+    user_id = _get_current_user_id()
+
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+        per_page = min(50, max(1, int(request.args.get("per_page", 10))))
+    except ValueError:
+        return jsonify({"error": "page and per_page must be integers."}), 400
+
+    pagination = (
+        JournalEntry.query
+        .filter_by(user_id=user_id)
+        .order_by(JournalEntry.created_at.desc())
+        .paginate(page=page, per_page=per_page, error_out=False)
+    )
+
+    return jsonify({
+        "entries":  [e.to_dict() for e in pagination.items],
+        "total":    pagination.total,
+        "page":     pagination.page,
+        "per_page": pagination.per_page,
+        "pages":    pagination.pages,
+    }), 200
