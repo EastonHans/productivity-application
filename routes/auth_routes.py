@@ -50,6 +50,8 @@ def register():
         return jsonify({"error": "Password must be at least 6 characters."}), 400
     if "@" not in email or "." not in email.split("@")[-1]:
         return jsonify({"error": "Please provide a valid email address."}), 400
+    if "@" not in email or "." not in email.split("@")[-1]:
+        return jsonify({"error": "Please provide a valid email address."}), 400
 
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with that email already exists."}), 400
