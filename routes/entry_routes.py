@@ -118,3 +118,69 @@ def get_entry(entry_id):
         return denied
 
     return jsonify({"entry": entry.to_dict()}), 200
+
+
+@entry_bp.route("/<int:entry_id>", methods=["PATCH"])
+@jwt_required()
+def update_entry(entry_id):
+    """
+    Update a journal entry. Only the fields you send will be changed.
+    Accepted fields: title, content, mood.
+    """
+    user_id = _get_current_user_id()
+    entry = db.session.get(JournalEntry, entry_id)
+
+    if not entry:
+        return jsonify({"error": "Entry not found."}), 404
+
+    denied = _check_ownership(entry, user_id)
+    if denied:
+        return denied
+
+    data = request.get_json()
+    updated = False
+
+    if "title" in data:
+        title = data["title"].strip()
+        if not title:
+            return jsonify({"error": "Title cannot be empty."}), 400
+        entry.title = title
+        updated = True
+
+    if "content" in data:
+        content = data["content"].strip()
+        if not content:
+            return jsonify({"error": "Content cannot be empty."}), 400
+        entry.content = content
+        updated = True
+
+    if "mood" in data:
+        # Sending null or an empty string clears the mood field
+        entry.mood = data["mood"].strip() if data["mood"] else None
+        updated = True
+
+    if not updated:
+        return jsonify({"error": "No valid fields provided to update."}), 400
+
+    db.session.commit()
+    return jsonify({"entry": entry.to_dict()}), 200
+
+
+@entry_bp.route("/<int:entry_id>", methods=["DELETE"])
+@jwt_required()
+def delete_entry(entry_id):
+    """Delete an entry. Returns 403 if it belongs to another user."""
+    user_id = _get_current_user_id()
+    entry = db.session.get(JournalEntry, entry_id)
+
+    if not entry:
+        return jsonify({"error": "Entry not found."}), 404
+
+    denied = _check_ownership(entry, user_id)
+    if denied:
+        return denied
+
+    db.session.delete(entry)
+    db.session.commit()
+
+    return jsonify({"message": f"Entry {entry_id} deleted successfully."}), 200
