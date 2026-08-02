@@ -100,3 +100,38 @@ def login():
     access_token = create_access_token(identity=str(user.id))
 
     return jsonify({"user": user.to_dict(), "access_token": access_token}), 200
+
+
+@auth_bp.route("/me", methods=["GET"])
+@jwt_required()
+def me():
+    """
+    Get the profile of the currently logged-in user.
+
+    Requires: Authorization: Bearer <token>
+
+    Returns 200 with the user profile.
+    Returns 404 if the user was deleted after the token was issued.
+    """
+    user_id = int(get_jwt_identity())
+    user = db.session.get(User, user_id)
+
+    if not user:
+        return jsonify({"error": "User not found."}), 404
+
+    return jsonify({"user": user.to_dict()}), 200
+
+
+@auth_bp.route("/logout", methods=["DELETE"])
+@jwt_required()
+def logout():
+    """
+    Log out.
+
+    JWTs are stateless so the server can't invalidate them. The client
+    needs to delete the token on its end. This endpoint just confirms
+    the request went through.
+
+    Returns 200.
+    """
+    return jsonify({"message": "Logged out successfully. Please discard your token."}), 200
